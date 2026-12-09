@@ -1,0 +1,18 @@
+name: keep-alive
+on:
+  schedule:
+    - cron: "*/14 * * * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping relay supaya tidak cold-start
+        run: |
+          for u in \
+            "${{ vars.RELAY_URL || 'https://mb-relay.vercel.app/api/h5search?kw=ping' }}" \
+            "https://mbstreaming.vercel.app/api/h5search?kw=ping" \
+            "https://mb-relay.vercel.app/api/h5search?kw=ping"; do
+            echo "ping $u"
+            curl -s -m 45 -o /dev/null -w "%{http_code} $u\n" "$u" || true
+          done
