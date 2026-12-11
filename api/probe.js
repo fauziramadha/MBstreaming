@@ -19,6 +19,9 @@ export default async function handler(req, res) {
     { name: "ua-only", headers: { "user-agent": UA } },
     { name: "ua+official", headers: { "user-agent": UA, referer: "https://officialmoviebox.com/" } },
     { name: "ua+zeestream", headers: { "user-agent": UA, referer: "https://www.zeestream.biz.id/" } },
+    // [129ff] variant baru: halaman DETAIL resmi (path /movies/...) — kemungkinan
+    // CDN mengecek referer harus halaman nonton, bukan root; plus UA iPhone Safari.
+    { name: "uaiphone+detail", headers: { "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1.1 Mobile/15E148 Safari/604.1", referer: "https://officialmoviebox.com/movies/the-man-with-the-bag-AywZ3yvTTU5?id=4966777862557782312&type=/movie/detail&detailSe=&detailEp=&lang=en" } },
     ...(ck ? [{ name: "ua+cookie", headers: { "user-agent": UA, cookie: ck } }] : []),
   ];
   const out = [];
