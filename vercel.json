@@ -1,12 +1,25 @@
 {
   "version": 2,
-  "functions": { "api/*.js": { "memory": 1024 } },
+  "functions": {
+    "api/*.js": {
+      "memory": 1024,
+      "regions": [
+        "sin1"
+      ]
+    }
+  },
   "headers": [
     {
       "source": "/api/(.*)",
       "headers": [
-        { "key": "Access-Control-Allow-Origin", "value": "*" },
-        { "key": "Cache-Control", "value": "no-store" }
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
       ]
     }
   ]
