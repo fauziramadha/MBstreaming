@@ -5,9 +5,9 @@ export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const u = String(req.query.u || "");
   let target;
-  try { target = new URL(u); } catch { return res.status(400).json({ error: "url invalid" }); }
-  if (target.protocol !== "https://" || !/\.hakunaymatata\.com$/.test(target.hostname)) {
-    return res.status(400).json({ error: "host not allowed" });
+  try { target = new URL(u); } catch { return res.status(400).json({ error: "url invalid", got: u.slice(0, 60) }); }
+  if (target.protocol !== "https:" || !/\.hakunaymatata\.com$/.test(target.hostname)) {
+    return res.status(400).json({ error: "host not allowed", host: target.hostname, proto: target.protocol });
   }
   const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
   try {
