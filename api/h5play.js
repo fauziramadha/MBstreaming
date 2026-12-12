@@ -21,23 +21,30 @@ export default async function handler(req, res) {
   const pageUrl = `https://officialmoviebox.com/movies/${detailPath}?id=${subjectId}&type=/movie/detail&detailSe=&detailEp=&lang=en`;
   // FP penuh replika situs resmi (canvas-hash + GPU + layar + bahasa) — TERBUKTI
   // menghasilkan streams penuh (129k) vs fp "{}" yang membuat streams kosong.
+  // [129h] fp BENTUK RESMI TERBARU — capture situs asli 129h: c[] canvas-hash,
+  // a.b KOSONG (bukan HeadlessChrome!), t=UTC, l=["en-US","en"], pId=ssr-movieboxId.
+  // Bukti probe egress sandbox: bentuk ini → TV streams=4 hasRes=true; bentuk
+  // lama (a.b HeadlessChrome + pId kosong) → streams=0 utk TV (129g beacon).
+  const se = String(req.query.se || "0");
+  const ep = String(req.query.ep || "0");
+  const epPageUrl = `https://officialmoviebox.com/movies/${detailPath}?id=&type=/movie/detail&detailSe=${se}&detailEp=${ep}&lang=en`;
   const FP = {
     v: 1,
     d: {
       g: ["Google Inc. (Google)", "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"],
-      h: 2, m: 4, s: [390, 844], t: "Asia/Jakarta", l: ["id-ID"], p: "Linux x86_64", w: true,
-      c: ["g4jkg-j76BW69rrzdWc2tqUBPns8ThLFdmuPHTXmp6g", true],
-      a: { b: [["HeadlessChrome", "143"], ["Chromium", "143"], ["Not A(Brand", "24"]], m: true, p: "iOS", a: "arm", t: "64", o: "", pl: null },
+      h: 2, m: 4, s: [390, 844], t: "UTC", l: ["en-US", "en"], p: "Linux x86_64", w: true,
+      c: ["JXwO-B_M7hB2tXdcAO1UW8ez56-dFhhwMPD-pkYtTuA", true],
+      a: { b: [], m: false, p: "", a: "", t: "", o: "", pv: "" },
     },
-    url: pageUrl,
-    pId: "",
+    url: epPageUrl,
+    pId: "ssr-movieboxId",
   };
   const fp = b64u(Buffer.from(JSON.stringify(FP)));
   const hdr = (extra) => ({
     "Accept": "application/json",
     "User-Agent": UA,
     "Origin": "https://officialmoviebox.com",
-    "Referer": pageUrl,
+    "Referer": se !== "0" || ep !== "0" ? epPageUrl : pageUrl,
     "X-Request-Lang": "en",
     "X-Client-Info": JSON.stringify({ timezone: "Asia/Jakarta" }),
     "X-Source": "",
@@ -65,7 +72,7 @@ export default async function handler(req, res) {
     const signKey = await subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt, info: enc.encode(JSON.stringify(["wefeed-play-sign", 1, c.kid, c.site])) }, hk, { name: "HMAC", hash: "SHA-256", length: 256 }, false, ["sign"]);
     const aesKey = await subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt, info: enc.encode(JSON.stringify(["wefeed-play", 1, c.kid, c.site])) }, hk, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
     // 3) canonical sign
-    const url = new URL(`${H5}/subject/play/v2?subjectId=${subjectId}&se=0&ep=0&detailPath=${detailPath}&streamSignType=1`);
+    const url = new URL(`${H5}/subject/play/v2?subjectId=${subjectId}&se=${se}&ep=${ep}&detailPath=${detailPath}&streamSignType=1`);
     const Y = (t) => decodeURIComponent(t.replaceAll("+", " "));
     const pairs = [];
     for (const a of url.search.slice(1).split("&")) { if (!a) continue; const o = a.indexOf("="); pairs.push([Y(o < 0 ? a : a.slice(0, o)), Y(o < 0 ? "" : a.slice(o + 1))]); }
@@ -82,7 +89,7 @@ export default async function handler(req, res) {
     let off = 0;
     for (const p of parts) { buf.set(p, off); off += p.length; }
     const sig = b64u(await subtle.sign("HMAC", signKey, buf));
-    // 4) play/v2 dgn FP PENUH
+    // 4) play/v2 dgn FP PENUH (Referer = URL episode; X-Client-Info UTC — bentuk resmi)
     const r = await fetch(url, {
       headers: hdr({
         "X-Play-Key-Id": c.kid, "X-Play-Request-Id": requestId, "X-Play-Sign-Version": "1",
