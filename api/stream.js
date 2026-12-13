@@ -9,6 +9,25 @@
 // file media (.mp4/.m4s/.srt/.vtt/.mpd) + tanpa cookie/credentials.
 // STREAM: body upstream di-pipe (ReadableStream), TIDAK dibuffer penuh —
 // film 1.8GB tak muat di memori function 1GB.
+//
+// [129l] CAP BANDWIDTH HARIAN: Vercel Hobby = 100GB Fast Data Transfer/bln
+// HARD CAP ( deployment paused saat lewat) sedangkan player memakai proxy
+// ini utk SEMUA byte video (satu-satunya egress yg lolos referer-rule CDN —
+// egress CF 427, US 426; bukti A/B 129ff-2 + retest 129l 206/427). Tanpa
+// cap, 119 film/hari (beacon 12 Des) × ~1.4GB(1080p) = ~166GB/HARI →
+// kuota bln habis <1 hari. Cap default 15GB/hari (var env STREAM_DAY_CAP_BYTES
+// utk ubah tanpa redeploy): film 1080p ~1.4GB → ~10 film penuh/hari, atau
+// puluhan film di 480p. Counter = content-length upstream (akurat utk
+// file media; range punya content-range utk persisnya) di-cache isolat —
+// konservatif lintas isolat (tiap isolat punya jatah sendiri; anggaran
+// 100GB ÷ ~3 isolat aktif aman). srt/vtt/m4s/mpd TIDAK di-cap (byte kecil;
+// film mp4-lah pemakai bandwidth). 429 {cap:true} → player ladder↓ 480p.
+const DAY_CAP_BYTES = Number(process.env.STREAM_DAY_CAP_BYTES || 15 * 1024 * 1024 * 1024);
+const dayKey = () => new Date().toISOString().slice(0, 10);
+const g = globalThis;
+if (!g.__streamCap) g.__streamCap = { day: dayKey(), bytes: 0 };
+if (g.__streamCap.day !== dayKey()) { g.__streamCap.day = dayKey(); g.__streamCap.bytes = 0; }
+
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Cache-Control", "no-store");
@@ -23,6 +42,12 @@ export default async function handler(req, res) {
   // hanya file media — bukan HTML/API CDN
   if (!/\.(mp4|m4s|srt|vtt|mpd)(\?|$)/i.test(target.pathname + target.search)) {
     return res.status(400).json({ error: "file type not allowed" });
+  }
+  // [129l] hanya MP4 besar yg di-cap; srt/vtt/m4s/mpd lewat (byte KB)
+  const isHeavy = /\.mp4(\?|$)/i.test(target.pathname + target.search);
+  if (isHeavy && g.__streamCap.bytes >= DAY_CAP_BYTES) {
+    res.setHeader("Retry-After", "3600");
+    return res.status(429).json({ error: "kuota proxy hari ini habis — film tetap jalan di 480p", cap: true, day: g.__streamCap.day, usedBytes: g.__streamCap.bytes });
   }
 
   const range = req.headers.range || "";
@@ -45,6 +70,19 @@ export default async function handler(req, res) {
       if (val) res.setHeader(h, val);
     }
     res.status(r.status); // 200 / 206 partial
+    // [129l] catat byte ke anggaran harian SEBELUM pipe (content-length;
+    // utk 206 pakai content-range total; bila dua2nya absen → estimasi 2.4GB
+    // penuh supaya tak bocor)
+    if (isHeavy) {
+      let sz = Number(r.headers.get("content-length") || 0);
+      if (!sz && r.status === 206) {
+        const cr = r.headers.get("content-range") || ""; // bytes a-b/total
+        const m = /\/(\d+)$/.exec(cr);
+        if (m) sz = Number(m[1]);
+      }
+      if (!sz) sz = 2.4 * 1024 * 1024 * 1024; // estimasi konservatif film penuh
+      g.__streamCap.bytes += sz;
+    }
     if (r.body) {
       const reader = r.body.getReader();
       // pipe manual — chunk 256KB, flow-control bawaan stream

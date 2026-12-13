@@ -21,3 +21,16 @@ Embed Server 4 `www.zeestream.biz.id/api/moviebox/embed` sebagai fallback:
 1. Worker `zeestream.biz.id` (utama),
 2. relay `mb-relay.vercel.app` (kedua),
 3. relay repo ini (ketiga).
+
+
+## [129l] Cap bandwidth harian (perlindungan kuota Vercel Hobby 100GB/bln)
+
+- `STREAM_DAY_CAP_BYTES` (default 15 GiB/hari/isolat) membatasi byte MP4
+  yang diproxy `/api/stream`. Saat cap tercapai: HTTP 429 `{cap:true}` →
+  player otomatis turun tangga resolusi (480p/360p) → jika semua kena:
+  jalur mobile preview (reset saat hari berganti).
+- srt/vtt/m4s/mpd TIDAK di-cap (byte KB).
+- Ubah tanpa redeploy: env var di dashboard Vercel → redeploy.
+- Bukti egress (129l retest): SIN 206 OK; egress CF 427; direct butuh
+  referer resmi (tidak mungkin dari browser penonton) → proxy wajib.
+- Default player kini ≤720p (hemat ~3×) — 1080p tetap tersedia via chip⇕.
