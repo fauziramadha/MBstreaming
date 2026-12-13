@@ -32,6 +32,7 @@ export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Accept-Ranges", "bytes");
+  res.setHeader("X-Stream-Ver", "129m"); // verifikasi deploy dari luar
 
   const u = String(req.query.u || "");
   let target;
